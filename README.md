@@ -78,7 +78,7 @@ All endpoints under `/api/v1/hydrology/`, proxied by the platform api-gateway
 | `GET` | `/parcels/{parcel_id}/scenarios` | Baseline vs intervention (on demand) | gateway |
 | `GET` | `/parcels/{parcel_id}/alerts` | Active runoff-risk alerts (on demand) | gateway |
 | `POST` | `/internal/setup-parcel` | Parcel activation (entity-manager) | X-Internal-Service-Secret |
-| `POST` | `/webhooks/fiware-sensors` | DeviceMeasurement notification (log-only) | none |
+| `POST` | `/webhooks/fiware-sensors` | Sensor notification from retired subscriptions (log-only) | internal secret when `NOTIFY_REQUIRE_INTERNAL_SECRET` is on |
 
 ## Development
 

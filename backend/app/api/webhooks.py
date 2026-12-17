@@ -1,8 +1,8 @@
 """
 NKZ Water Studio — FIWARE Notification Webhook Receiver
 
-Orion-LD delivers DeviceMeasurement notifications here (target registered by
-the setup-parcel subscription: `{api_prefix}/webhooks/fiware-sensors`).
+The module no longer subscribes to DeviceMeasurement. This receiver stays so that
+subscriptions created by earlier versions still get an answer until they are deleted.
 
 Notifications arrive pod-to-pod WITHOUT JWT/HMAC, so this route carries a
 flag-gated internal-secret check (NOTIFY_REQUIRE_INTERNAL_SECRET, default off)
