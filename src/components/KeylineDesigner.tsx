@@ -161,7 +161,7 @@ const KeylineDesigner: React.FC<Props> = ({ parcelId }) => {
                className="w-full border rounded px-2 py-1 text-sm" />
       </div>
       <button onClick={generate} disabled={loading}
-              className="bg-nkz-accent-base text-white px-3 py-1 rounded text-sm w-full">
+              className="bg-nkz-accent-base text-nkz-text-on-accent px-3 py-1 rounded text-sm w-full">
         {loading ? t('hydrology:loading') : t('hydrology:keypoint')}
       </button>
       {message && <p role="alert" className="text-xs text-nkz-muted">{message}</p>}

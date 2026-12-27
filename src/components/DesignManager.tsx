@@ -100,7 +100,7 @@ const DesignManager: React.FC<Props> = ({ parcelId }) => {
           </div>
           <div className="flex flex-wrap gap-1">
             <button onClick={() => showOnMap(d)}
-                    className="text-xs bg-nkz-accent-base text-white px-2 py-1 rounded">
+                    className="text-xs bg-nkz-accent-base text-nkz-text-on-accent px-2 py-1 rounded">
               {t('hydrology:showOnMap')}
             </button>
             <button onClick={() => exportDesign(d, 'gpx')}

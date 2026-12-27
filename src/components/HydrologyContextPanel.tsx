@@ -101,7 +101,7 @@ const HydrologyContextPanel: React.FC = () => {
       <div className="flex items-center justify-between mb-2 gap-2">
         <h3 className="text-sm font-semibold text-nkz-text-primary">{t('hydrology:title')}</h3>
         <button
-          className="text-xs bg-nkz-accent-base text-white px-2 py-1 rounded whitespace-nowrap disabled:opacity-60"
+          className="text-xs bg-nkz-accent-base text-nkz-text-on-accent px-2 py-1 rounded whitespace-nowrap disabled:opacity-60"
           onClick={runAnalysis}
           disabled={analysis === 'running'}
         >

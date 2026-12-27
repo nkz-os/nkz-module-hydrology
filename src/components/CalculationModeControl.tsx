@@ -94,7 +94,7 @@ const CalculationModeControl: React.FC<Props> = ({ parcelId, onRerun, analysisRu
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className="text-nkz-text-primary">{t('hydrology:modeRerunOffer')}</span>
           <button
-            className="text-xs bg-nkz-accent-base text-white px-2 py-1 rounded whitespace-nowrap disabled:opacity-60"
+            className="text-xs bg-nkz-accent-base text-nkz-text-on-accent px-2 py-1 rounded whitespace-nowrap disabled:opacity-60"
             disabled={analysisRunning}
             onClick={() => { setOfferRerun(false); onRerun(); }}
           >
