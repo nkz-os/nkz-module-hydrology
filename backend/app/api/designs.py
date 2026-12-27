@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import math
+import re
 import uuid
 
 import numpy as np
@@ -543,6 +544,18 @@ def _entity_type_for(design_type: str) -> tuple[str, str]:
     return _WATER_STORAGE if design_type == "pond" else _OPEN_CHANNEL_FLOW
 
 
+# The ids create_design builds. A full match, since the id goes into the broker's URL.
+_DESIGN_ID = re.compile(
+    rf"urn:ngsi-ld:(?:{_WATER_STORAGE[1]}|{_OPEN_CHANNEL_FLOW[1]}):[^/?#%\\\s]+"
+)
+
+
+def _require_design_id(design_id: str) -> None:
+    """404 for an id that is not one of this module's designs."""
+    if not _DESIGN_ID.fullmatch(design_id):
+        raise HTTPException(status_code=404, detail="Design not found")
+
+
 def _derived_attrs(design_type: str, parameters: dict | None) -> dict:
     """Typed NGSI-LD attributes derived from ``parameters`` (spec §6.2).
 
@@ -637,7 +650,8 @@ def get_design(
     design_id: str,
     auth: AuthContext = require_auth(),
 ) -> dict:
-    """Get a single hydrology design entity (id-based, type-agnostic)."""
+    """Get a single hydrology design entity."""
+    _require_design_id(design_id)
     try:
         orion = SyncOrionClient(auth.tenant_id)
         return orion.get_entity(design_id)
@@ -657,6 +671,7 @@ def update_design(
     Uses PATCH /ngsi-ld/v1/entities/{id}/attrs via httpx since
     SyncOrionClient lacks append_entity_attrs (async-only method).
     """
+    _require_design_id(design_id)
     try:
         orion = SyncOrionClient(auth.tenant_id)
         current = orion.get_entity(design_id)
@@ -699,7 +714,8 @@ def delete_design(
     design_id: str,
     auth: AuthContext = require_auth(),
 ) -> dict:
-    """Delete a hydrology design entity (id-based, type-agnostic)."""
+    """Delete a hydrology design entity."""
+    _require_design_id(design_id)
     try:
         orion = SyncOrionClient(auth.tenant_id)
         orion.delete_entity(design_id)
@@ -726,6 +742,7 @@ def export_design(
     frontend rebuilds the Blob from ``content`` + ``mediaType``. ``geojson``
     stays a GeoJSON Feature (already JSON, gateway-safe).
     """
+    _require_design_id(design_id)
     try:
         orion = SyncOrionClient(auth.tenant_id)
         entity = orion.get_entity(design_id)
