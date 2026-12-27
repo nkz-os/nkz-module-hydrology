@@ -68,8 +68,32 @@ def test_routes_by_id_take_only_designs(signed_in, method, route, body, role, ot
     mock_httpx.patch.assert_not_called()
 
 
-@pytest.mark.parametrize("design_id", [_DESIGN, _POND])
-def test_a_design_is_still_read_updated_exported_and_deleted(signed_in, design_id):
+@pytest.mark.parametrize("method,route,body", _BY_ID)
+@pytest.mark.parametrize("held", ["Device", "nkz:WaterStorageTank", ["AgriParcel"], [], None])
+def test_a_design_id_held_by_another_type_is_not_found(signed_in, method, route, body, held):
+    from app.api import designs
+
+    with patch.object(designs, "SyncOrionClient") as MockOrion, \
+         patch.object(designs, "httpx") as mock_httpx:
+        orion = MockOrion.return_value
+        orion.get_entity.return_value = {"id": _DESIGN, "type": held, "location": {"value": _BODY["geometry"]}}
+        resp = signed_in("TenantAdmin").request(method, route.format(_DESIGN), json=body)
+    assert resp.status_code == 404
+    assert resp.json() == {"detail": "Design not found"}
+    orion.get_entity.assert_called_once_with(_DESIGN)
+    orion.delete_entity.assert_not_called()
+    mock_httpx.patch.assert_not_called()
+
+
+@pytest.mark.parametrize("design_id,held", [
+    (_DESIGN, "nkz:OpenChannelFlow"),
+    (_POND, "nkz:WaterStorage"),
+    (_POND, "WaterStorage"),
+    (_POND, "https://example.org/ns/WaterStorage"),
+    (_POND, "https://example.org/ns#WaterStorage"),
+    (_POND, ["nkz:WaterStorage"]),
+])
+def test_a_design_is_still_read_updated_exported_and_deleted(signed_in, design_id, held):
     from app.api import designs
 
     client = signed_in()
@@ -77,7 +101,7 @@ def test_a_design_is_still_read_updated_exported_and_deleted(signed_in, design_i
          patch.object(designs, "httpx") as mock_httpx:
         orion = MockOrion.return_value
         orion.get_entity.return_value = {
-            "id": design_id, "nkz:version": {"value": 1}, "location": {"value": _BODY["geometry"]},
+            "id": design_id, "type": held, "nkz:version": {"value": 1}, "location": {"value": _BODY["geometry"]},
         }
         for method, route, body in _BY_ID:
             resp = client.request(method, route.format(design_id), json=body)
@@ -93,6 +117,7 @@ def test_the_id_of_a_new_design_is_accepted_back(signed_in, design_type):
     client = signed_in()
     with patch.object(designs, "SyncOrionClient") as MockOrion:
         created = client.post("/design", json={**_BODY, "design_type": design_type}).json()["id"]
+        MockOrion.return_value.get_entity.return_value = MockOrion.return_value.create_entity.call_args.args[0]
         assert client.delete(f"/design/{created}").status_code == 200
     MockOrion.return_value.delete_entity.assert_called_once_with(created)
 
@@ -186,7 +211,7 @@ def test_update_keyline_refreshes_design_grade():
     with patch.object(designs, "SyncOrionClient") as MockOrion, \
          patch.object(designs, "httpx") as mock_httpx:
         MockOrion.return_value.get_entity.return_value = {
-            "nkz:version": {"value": 3},
+            "type": "nkz:OpenChannelFlow", "nkz:version": {"value": 3},
         }
         designs.update_design(
             design_id="urn:ngsi-ld:OpenChannelFlow:t1:p1:d1",
@@ -217,7 +242,7 @@ def test_update_sends_context_link_header_without_env(monkeypatch):
 
     with patch.object(designs, "SyncOrionClient") as MockOrion, \
          patch.object(designs, "httpx") as mock_httpx:
-        MockOrion.return_value.get_entity.return_value = {"nkz:version": {"value": 1}}
+        MockOrion.return_value.get_entity.return_value = {"type": "nkz:OpenChannelFlow", "nkz:version": {"value": 1}}
         designs.update_design(
             design_id="urn:ngsi-ld:OpenChannelFlow:t1:p1:d1",
             req=designs.DesignSaveRequest(
@@ -244,7 +269,7 @@ def test_update_pond_refreshes_typed_attrs_with_unitcode():
     with patch.object(designs, "SyncOrionClient") as MockOrion, \
          patch.object(designs, "httpx") as mock_httpx:
         MockOrion.return_value.get_entity.return_value = {
-            "nkz:version": {"value": 1},
+            "type": "nkz:OpenChannelFlow", "nkz:version": {"value": 1},
         }
         designs.update_design(
             design_id="urn:ngsi-ld:WaterStorage:t1:p1:d1",
@@ -309,7 +334,7 @@ def test_export_gpx_returns_json_envelope():
 
     with patch.object(designs, "SyncOrionClient") as MockOrion:
         MockOrion.return_value.get_entity.return_value = {
-            "location": {"value": {"type": "LineString", "coordinates": [[0, 0], [1, 1]]}},
+            "type": "nkz:OpenChannelFlow", "location": {"value": {"type": "LineString", "coordinates": [[0, 0], [1, 1]]}},
             "nkz:label": {"value": "My Keyline"},
         }
         out = designs.export_design(
@@ -328,7 +353,7 @@ def test_export_kml_returns_json_envelope():
 
     with patch.object(designs, "SyncOrionClient") as MockOrion:
         MockOrion.return_value.get_entity.return_value = {
-            "location": {"value": {"type": "LineString", "coordinates": [[0, 0], [1, 1]]}},
+            "type": "nkz:OpenChannelFlow", "location": {"value": {"type": "LineString", "coordinates": [[0, 0], [1, 1]]}},
             "nkz:label": {"value": "My Swale"},
         }
         out = designs.export_design(
@@ -347,7 +372,7 @@ def test_export_geojson_stays_feature():
     geom = {"type": "LineString", "coordinates": [[0, 0], [1, 1]]}
     with patch.object(designs, "SyncOrionClient") as MockOrion:
         MockOrion.return_value.get_entity.return_value = {
-            "location": {"value": geom},
+            "type": "nkz:OpenChannelFlow", "location": {"value": geom},
             "nkz:label": {"value": "GeoJSON Design"},
         }
         out = designs.export_design(

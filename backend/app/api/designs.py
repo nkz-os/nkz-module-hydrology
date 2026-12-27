@@ -556,6 +556,16 @@ def _require_design_id(design_id: str) -> None:
         raise HTTPException(status_code=404, detail="Design not found")
 
 
+def _design_entity(orion: SyncOrionClient, design_id: str) -> dict:
+    """The stored design; 404 when the entity with that id is of another type."""
+    entity = orion.get_entity(design_id)
+    held = entity.get("type")
+    names = {re.split(r"[/#:]", str(t))[-1] for t in (held if isinstance(held, list) else [held])}
+    if not names & {_WATER_STORAGE[1], _OPEN_CHANNEL_FLOW[1]}:
+        raise HTTPException(status_code=404, detail="Design not found")
+    return entity
+
+
 def _derived_attrs(design_type: str, parameters: dict | None) -> dict:
     """Typed NGSI-LD attributes derived from ``parameters`` (spec §6.2).
 
@@ -654,7 +664,7 @@ def get_design(
     _require_design_id(design_id)
     try:
         orion = SyncOrionClient(auth.tenant_id)
-        return orion.get_entity(design_id)
+        return _design_entity(orion, design_id)
     except Exception:
         logger.exception("Failed to get design %s", design_id)
         raise HTTPException(status_code=404, detail="Design not found")
@@ -674,7 +684,7 @@ def update_design(
     _require_design_id(design_id)
     try:
         orion = SyncOrionClient(auth.tenant_id)
-        current = orion.get_entity(design_id)
+        current = _design_entity(orion, design_id)
         version = (nkz_attr(current, "version") or 0) + 1
 
         attrs = {
@@ -704,6 +714,8 @@ def update_design(
         resp = httpx.patch(url, json=attrs, headers=headers, timeout=10)
         resp.raise_for_status()
         return {"id": design_id, "version": version, "status": "updated"}
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("Failed to update design %s", design_id)
         raise HTTPException(status_code=500, detail="Internal error")
@@ -718,8 +730,11 @@ def delete_design(
     _require_design_id(design_id)
     try:
         orion = SyncOrionClient(auth.tenant_id)
+        _design_entity(orion, design_id)
         orion.delete_entity(design_id)
         return {"id": design_id, "status": "deleted"}
+    except HTTPException:
+        raise
     except Exception:
         logger.exception("Failed to delete design %s", design_id)
         raise HTTPException(status_code=500, detail="Internal error")
@@ -745,7 +760,7 @@ def export_design(
     _require_design_id(design_id)
     try:
         orion = SyncOrionClient(auth.tenant_id)
-        entity = orion.get_entity(design_id)
+        entity = _design_entity(orion, design_id)
     except Exception:
         logger.exception("Failed to export design %s", design_id)
         raise HTTPException(status_code=404, detail="Design not found")
